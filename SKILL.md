@@ -53,7 +53,30 @@ mpl.rcParams.update({
     'savefig.dpi':        300,
     'savefig.bbox':       'tight',
     'savefig.pad_inches': 0.05,
+    # PDF/SVG 字体嵌入（必须！否则导入 Illustrator 后文字变曲线）
+    'pdf.fonttype':       42,   # TrueType 嵌入，AI 可编辑文本
+    'svg.fonttype':       'none',  # SVG 保留字符串，不转路径
 })
+```
+
+**可选：LaTeX 渲染引擎（公式必须专业时开启）**
+
+> 前提：系统已安装 TeX Live / MiKTeX。普通字符标注无需开启，仅在需要 $\mu$、$\pm$、$R^2$ 等数学符号时使用。
+
+```python
+# 开启后公式粗细与正文匹配，远优于默认 mathtext
+mpl.rcParams.update({
+    'text.usetex':     True,
+    'font.family':     'serif',
+    'text.latex.preamble': r'\usepackage{amsmath}\usepackage{helvet}\renewcommand{\familydefault}{\sfdefault}',
+})
+
+# 示例：坐标轴标签里写 LaTeX
+ax.set_xlabel(r'Concentration ($\mu$mol·L$^{-1}$)')
+ax.set_ylabel(r'$\Delta F / F_0$')
+
+# 不想装 TeX 的替代方案：Matplotlib 内置 mathtext 已足够发图
+# ax.set_xlabel(r'Concentration ($\mu$mol·L$^{-1}$)')  # 不需要 usetex=True
 ```
 
 ### 原则三：De-clutter（去冗余）
@@ -155,6 +178,30 @@ cmap_rdb    = RdYlBu_8.get_mpl_colormap()  # 连续色带
 # 其他推荐
 # palettable.scientific.sequential.Batlow_8  — 最新感知均匀色带
 # palettable.cmocean.sequential.Thermal_8    — 海洋气象专用
+```
+
+**Crameri 科学色带（cmcrameri，顶刊新标准）**
+
+> Nature 近年明确反对 jet/rainbow，viridis 已成"人人都用"。Crameri 色带是知觉均匀 + 色盲友好 + 黑白打印可读的三合一方案。
+
+```python
+# pip install cmcrameri
+import cmcrameri.cm as cmc
+
+# 全能连续型（最推荐，替代 viridis）
+cmap_batlow  = cmc.batlow      # 深蓝→绿→黄→橙，黑白打印层次清晰
+
+# 发散型（替代 RdBu，更柔和）
+cmap_roma    = cmc.roma        # 蓝→白→红，中性点准确
+cmap_vik     = cmc.vik         # 冷暖对称，海洋/气候常用
+
+# 分类型（替代 tab10）
+cmap_romaO   = cmc.romaO       # 循环型，适合周期数据（风向、相位）
+
+# 使用示例
+im = ax.imshow(data, cmap=cmc.batlow, vmin=0, vmax=1)
+sc = ax.scatter(x, y, c=z, cmap=cmc.roma, vmin=-1, vmax=1)
+fig.colorbar(im, ax=ax, shrink=0.75, label='Value')
 ```
 
 ---
@@ -444,6 +491,35 @@ plt.tight_layout()
 plt.savefig('fig_raincloud.pdf')
 ```
 
+**PtitPrince — 一行代码的雨云图（推荐）**
+
+> Nature 越来越不鼓励纯柱状图+误差棒（隐藏分布），PtitPrince 同时展示 KDE/散点/箱线，信息密度极高。
+
+```python
+# pip install ptitprince
+import ptitprince as pt
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+fig, ax = plt.subplots(figsize=(3.5, 3.0))
+
+pt.RainCloud(x='group', y='value', data=df,
+             palette=sns.color_palette("colorblind", 2),
+             bw=0.3,           # KDE 带宽
+             width_viol=0.5,   # 小提琴宽度
+             ax=ax,
+             orient='v',       # 竖向（Nature 偏好）
+             alpha=0.6,
+             dodge=True,
+             pointplot=False)
+
+sns.despine(ax=ax)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
+plt.tight_layout()
+plt.savefig('fig_raincloud_ptitprince.pdf')
+```
+
 ---
 
 ### 7. 热力图（相关性矩阵）
@@ -517,7 +593,39 @@ plt.savefig('fig_timeseries.pdf')
 
 ---
 
-### 9. 网络图（Network Diagram）
+### 9. 断裂坐标轴（Broken Axis）
+
+当数据存在量级悬殊的离群值，或两组数值相差数倍时使用。避免小数据被压缩成一条线。
+
+```python
+# pip install brokenaxes
+import numpy as np
+import matplotlib.pyplot as plt
+from brokenaxes import brokenaxes
+
+# 两段 y 轴范围：0-5 和 80-100（中间断开）
+fig = plt.figure(figsize=(3.5, 3.0))
+bax = brokenaxes(ylims=((0, 5), (80, 100)),
+                 hspace=0.08,          # 断裂间隙高度
+                 despine=True,
+                 diag_color='k',       # "//" 折断符颜色
+                 d=0.008)              # "//" 斜线长度
+
+np.random.seed(0)
+x = np.arange(1, 6)
+bax.bar(x, [1.2, 2.5, 3.1, 1.8, 4.0],
+        color='#7B9EA6', width=0.5, edgecolor='k', linewidth=0.6)
+bax.bar(x, [0, 0, 0, 85, 92],
+        color='#C4956A', width=0.5, edgecolor='k', linewidth=0.6)
+
+bax.set_xlabel('Group')
+bax.set_ylabel('Value')
+plt.savefig('fig_broken.pdf')
+```
+
+---
+
+### 11. 网络图（Network Diagram）
 
 ```python
 import numpy as np
@@ -558,7 +666,7 @@ plt.savefig('fig_network.pdf')
 
 ---
 
-### 10. 机制示意图 / Graphical Abstract
+### 12. 机制示意图 / Graphical Abstract
 
 机制图不依赖真实数据，重在**视觉叙事**，用 Matplotlib 的 patches 和 FancyArrowPatch 组合绘制：
 
@@ -626,16 +734,60 @@ plt.savefig('fig_graphical_abstract.pdf', facecolor=C['bg'])
 
 ---
 
-### 11. 导出最佳实践
+### 13. 交互预览与三维渲染
+
+**Plotly — 正式投稿前的交互草稿**
 
 ```python
-# 矢量格式（投稿首选，无限缩放）
+# pip install plotly
+import plotly.express as px
+import plotly.graph_objects as go
+
+# 快速交互式散点（随意旋转/缩放找最佳视角）
+fig = px.scatter(df, x='x', y='y', color='group',
+                 color_discrete_sequence=px.colors.qualitative.Safe)
+fig.show()   # 在浏览器中打开，确认视角后再回 Matplotlib 写静态代码
+
+# 三维交互预览
+fig3d = px.scatter_3d(df, x='x', y='y', z='z', color='group')
+fig3d.show()
+```
+
+**PyVista — 材料/结构/流体三维渲染**
+
+```python
+# pip install pyvista
+import pyvista as pv
+
+# 适用场景：应力场、流体可视化、地质层序、纳米结构
+mesh = pv.read('structure.vtk')
+plotter = pv.Plotter(off_screen=True)
+plotter.add_mesh(mesh, cmap='batlow', show_edges=False)
+plotter.camera_position = 'iso'
+plotter.screenshot('fig_3d.png', return_img=False)   # 导出高清截图
+```
+
+> 封面级三维图（如细胞/分子阵列）推荐 **Blender + Python bpy**，用脚本批量生成场景后渲染，可输出照片级质感。
+
+---
+
+### 14. 导出最佳实践
+
+```python
+# 矢量格式（投稿首选，无限缩放；pdf.fonttype=42 已在 rcParams 全局设置）
 fig.savefig('figure1.pdf',  bbox_inches='tight', pad_inches=0.05)
 fig.savefig('figure1.svg',  bbox_inches='tight')
 
-# 高分辨率位图（会议/预印本备用）
+# 高分辨率位图（部分期刊要求 TIFF 600dpi）
 fig.savefig('figure1.tiff', dpi=600, bbox_inches='tight')
 fig.savefig('figure1.png',  dpi=300, bbox_inches='tight')
+
+# 投稿前检查清单
+# □ pdf.fonttype=42（文字可在 Illustrator 编辑）
+# □ figsize 符合期刊版心（单栏 3.5in / 双栏 7.0in）
+# □ 所有字号 ≥ 7pt（缩版后可读）
+# □ 色带通过色盲模拟（coblis.com 在线测试）
+# □ 黑白打印仍可区分各组（亮度梯度足够）
 ```
 
 ---
@@ -645,13 +797,16 @@ fig.savefig('figure1.png',  dpi=300, bbox_inches='tight')
 | 场景 | 推荐配色 | 代码 |
 |------|---------|------|
 | 分类数据（≤8色）| 色盲友好 | `sns.color_palette("colorblind")` |
-| 连续单向数据 | viridis / plasma | `cmap='viridis'` |
-| 发散数据（正负）| RdBu / coolwarm | `cmap='RdBu_r'` |
+| 连续单向数据（顶刊新标准）| Crameri batlow | `cmc.batlow` |
+| 连续单向数据（通用）| viridis / plasma | `cmap='viridis'` |
+| 发散数据（顶刊新标准）| Crameri roma | `cmc.roma` |
+| 发散数据（通用）| RdBu / coolwarm | `cmap='RdBu_r'` |
 | 双组对比 | Nature 蓝/红 | `['#2166AC', '#D6604D']` |
 | 多组对比（低饱和）| 莫兰迪调色板 | `morandi_palette`（见色彩管理节）|
-| 多组对比 | Colorbrewer Set2 | `sns.color_palette("Set2")` |
+| 多组对比（专业库）| CartoColor Safe | `Safe_6.mpl_colors`（palettable）|
 | 机制示意图 | 暖色莫兰迪 | `warm_scheme`（见色彩管理节）|
 | 网络图节点 | 冷色莫兰迪 | `'#7B9EA6'` / `'#D4B896'` |
+| 周期/相位数据 | Crameri romaO | `cmc.romaO` |
 | 灰阶打印可读 | 灰阶渐变 | `cmap='gray'` |
 
 ## Typography Reference
