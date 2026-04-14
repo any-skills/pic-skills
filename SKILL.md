@@ -88,10 +88,46 @@ nature_colors = ['#2166AC', '#D6604D']
 custom_palette = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd']
 ```
 
+**莫兰迪色系（Morandi / 低饱和度，Nature 首选风格）**
+```python
+# 莫兰迪调色板：低饱和、柔和、灰调中性色
+morandi_palette = [
+    '#7B9EA6',  # 雾蓝
+    '#C4956A',  # 驼棕
+    '#9BB494',  # 灰绿
+    '#B8869B',  # 藕紫
+    '#D4B896',  # 沙杏
+    '#8899B4',  # 石蓝
+    '#C4A882',  # 麦色
+    '#A0948C',  # 暖灰
+]
+
+# 暖色调机制示意图（Graphical Abstract 常用）
+warm_scheme = {
+    'primary':    '#C4956A',   # 主角/核心元素
+    'secondary':  '#D4B896',   # 辅助元素
+    'accent':     '#7B9EA6',   # 强调/对比
+    'background': '#F5F0EA',   # 图底色
+    'arrow':      '#6B6156',   # 箭头/连线
+}
+
+# 禁止使用的高饱和颜色（会被审稿人/编辑挑剔）
+# 避免：'#FF0000', '#00FF00', '#0000FF', '#FFFF00'
+# 替代：降低饱和度后的同色相版本
+def desaturate_hex(hex_color, factor=0.5):
+    """将 HEX 颜色降低饱和度（factor=0 为完全灰，1 为原色）"""
+    import colorsys
+    h = hex_color.lstrip('#')
+    r, g, b = tuple(int(h[i:i+2], 16)/255 for i in (0, 2, 4))
+    hh, s, v = colorsys.rgb_to_hsv(r, g, b)
+    r2, g2, b2 = colorsys.hsv_to_rgb(hh, s * factor, v)
+    return '#{:02X}{:02X}{:02X}'.format(int(r2*255), int(g2*255), int(b2*255))
+```
+
 **透明度处理重叠数据**
 ```python
 # 大量数据点时使用透明度揭示密度
-ax.scatter(x, y, alpha=0.3, s=10, color=colors[0])
+ax.scatter(x, y, alpha=0.3, s=10, color=morandi_palette[0])
 ```
 
 ---
@@ -377,7 +413,116 @@ plt.savefig('fig_timeseries.pdf')
 
 ---
 
-### 9. 导出最佳实践
+### 9. 网络图（Network Diagram）
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+import networkx as nx
+
+# 莫兰迪配色
+node_colors = {
+    'hub':      '#7B9EA6',   # 核心节点：雾蓝
+    'normal':   '#D4B896',   # 普通节点：沙杏
+    'highlight':'#B8869B',   # 高亮节点：藕紫
+}
+edge_color  = '#BCBCBC'      # 边：浅灰
+
+np.random.seed(42)
+G = nx.barabasi_albert_graph(30, 2)
+
+# 按度数分配节点大小和颜色
+degrees  = dict(G.degree())
+max_deg  = max(degrees.values())
+sizes    = [200 + 600 * (d / max_deg) for d in degrees.values()]
+colors   = [node_colors['hub'] if d >= max_deg * 0.6
+            else node_colors['normal'] for d in degrees.values()]
+
+fig, ax = plt.subplots(figsize=(3.5, 3.5))
+pos = nx.spring_layout(G, seed=42, k=0.6)
+
+nx.draw_networkx_edges(G, pos, ax=ax,
+                       edge_color=edge_color, width=0.6, alpha=0.7)
+nx.draw_networkx_nodes(G, pos, ax=ax,
+                       node_size=sizes, node_color=colors,
+                       linewidths=0.5, edgecolors='white')
+
+ax.set_axis_off()
+plt.tight_layout()
+plt.savefig('fig_network.pdf')
+```
+
+---
+
+### 10. 机制示意图 / Graphical Abstract
+
+机制图不依赖真实数据，重在**视觉叙事**，用 Matplotlib 的 patches 和 FancyArrowPatch 组合绘制：
+
+```python
+import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+# 暖色调方案（机制图常用）
+C = {
+    'bg':      '#F5F0EA',   # 图底色
+    'box1':    '#C4956A',   # 步骤框1
+    'box2':    '#9BB494',   # 步骤框2
+    'box3':    '#7B9EA6',   # 步骤框3
+    'arrow':   '#6B6156',   # 箭头
+    'text':    '#2C2C2C',   # 正文字
+    'label':   '#FFFFFF',   # 框内白字
+}
+
+fig, ax = plt.subplots(figsize=(7.0, 2.5))
+fig.patch.set_facecolor(C['bg'])
+ax.set_facecolor(C['bg'])
+ax.set_xlim(0, 10); ax.set_ylim(0, 3)
+ax.set_axis_off()
+
+def draw_step(ax, x, y, w, h, color, title, subtitle):
+    box = FancyBboxPatch((x, y), w, h,
+                         boxstyle="round,pad=0.08",
+                         facecolor=color, edgecolor='none', zorder=2)
+    ax.add_patch(box)
+    ax.text(x + w/2, y + h*0.62, title,
+            ha='center', va='center', fontsize=8,
+            fontweight='bold', color=C['label'], zorder=3)
+    ax.text(x + w/2, y + h*0.28, subtitle,
+            ha='center', va='center', fontsize=6.5,
+            color=C['label'], alpha=0.9, zorder=3)
+
+def draw_arrow(ax, x1, x2, y):
+    ax.annotate('', xy=(x2, y), xytext=(x1, y),
+                arrowprops=dict(arrowstyle='->', color=C['arrow'],
+                                lw=1.2, mutation_scale=12))
+
+steps = [
+    (0.3, 0.6, 2.6, 1.8, C['box1'], 'Step 1', 'Sample Preparation'),
+    (3.4, 0.6, 2.6, 1.8, C['box2'], 'Step 2', 'Data Acquisition'),
+    (6.5, 0.6, 2.6, 1.8, C['box3'], 'Step 3', 'Analysis & Output'),
+]
+for args in steps:
+    draw_step(ax, *args)
+
+# 箭头连接各步骤
+draw_arrow(ax, 2.96, 3.4, 1.5)
+draw_arrow(ax, 6.06, 6.5, 1.5)
+
+plt.tight_layout(pad=0)
+plt.savefig('fig_graphical_abstract.pdf', facecolor=C['bg'])
+```
+
+**机制图设计原则：**
+- 元素数量控制在 3–5 个步骤/模块，避免信息过载
+- 用箭头方向表达逻辑流向（左→右 或 顺时针）
+- 核心元素用较深莫兰迪色，辅助元素用浅色/灰色
+- 不添加多余边框和阴影，保持"呼吸感"
+- 图底色推荐 `#F5F0EA`（暖白）或 `#FFFFFF`（纯白）
+
+---
+
+### 11. 导出最佳实践
 
 ```python
 # 矢量格式（投稿首选，无限缩放）
@@ -399,7 +544,10 @@ fig.savefig('figure1.png',  dpi=300, bbox_inches='tight')
 | 连续单向数据 | viridis / plasma | `cmap='viridis'` |
 | 发散数据（正负）| RdBu / coolwarm | `cmap='RdBu_r'` |
 | 双组对比 | Nature 蓝/红 | `['#2166AC', '#D6604D']` |
+| 多组对比（低饱和）| 莫兰迪调色板 | `morandi_palette`（见色彩管理节）|
 | 多组对比 | Colorbrewer Set2 | `sns.color_palette("Set2")` |
+| 机制示意图 | 暖色莫兰迪 | `warm_scheme`（见色彩管理节）|
+| 网络图节点 | 冷色莫兰迪 | `'#7B9EA6'` / `'#D4B896'` |
 | 灰阶打印可读 | 灰阶渐变 | `cmap='gray'` |
 
 ## Typography Reference
