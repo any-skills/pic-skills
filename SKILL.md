@@ -39,10 +39,14 @@ mpl.rcParams.update({
     'ytick.labelsize':    7,
     'legend.fontsize':    7,
     'axes.titlesize':     9,
-    # 线条
+    # 线条与刻度
     'axes.linewidth':     0.8,
-    'xtick.major.width':  0.8,
-    'ytick.major.width':  0.8,
+    'xtick.major.width':  0.5,   # 刻度线宽
+    'ytick.major.width':  0.5,
+    'xtick.major.size':   3,     # 刻度线长
+    'ytick.major.size':   3,
+    'xtick.direction':    'in',  # Nature 主流：刻度向内
+    'ytick.direction':    'in',
     'lines.linewidth':    1.0,
     # 分辨率
     'figure.dpi':         300,
@@ -54,9 +58,18 @@ mpl.rcParams.update({
 
 ### 原则三：De-clutter（去冗余）
 - 使用 `sns.despine()` 移除上/右边框
-- 刻度线朝外：`ax.tick_params(direction='out', length=3, width=0.8)`
+- 刻度线朝内（Nature 主流）：`ax.tick_params(direction='in', which='both', width=0.5, length=3)`
 - 关闭不必要网格，或只用极淡灰色单向网格
 - 图例无边框：`legend(frameon=False)`
+
+### 原则四：子图标签用小写
+Nature 要求多子图左上角标注 **a, b, c**（小写加粗），不是大写：
+```python
+import string
+for n, ax in enumerate(axes.flat):
+    ax.text(-0.15, 1.10, string.ascii_lowercase[n],
+            transform=ax.transAxes, size=9, weight='bold', va='top')
+```
 
 ---
 
@@ -130,6 +143,20 @@ def desaturate_hex(hex_color, factor=0.5):
 ax.scatter(x, y, alpha=0.3, s=10, color=morandi_palette[0])
 ```
 
+**Palettable — 专业色彩库（CartoColor / ColorBrewer）**
+```python
+# pip install palettable
+from palettable.cartocolors.qualitative import Safe_6       # 色盲友好 6 色
+from palettable.colorbrewer.diverging import RdYlBu_8       # 发散 8 色
+
+colors_safe = Safe_6.mpl_colors          # 可直接传给 color=
+cmap_rdb    = RdYlBu_8.get_mpl_colormap()  # 连续色带
+
+# 其他推荐
+# palettable.scientific.sequential.Batlow_8  — 最新感知均匀色带
+# palettable.cmocean.sequential.Thermal_8    — 海洋气象专用
+```
+
 ---
 
 ### 2. 版式布局
@@ -145,25 +172,79 @@ fig, ax = plt.subplots(figsize=(3.5, 2.8))
 # ... 绘图代码 ...
 
 sns.despine(ax=ax)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig1.pdf')   # 矢量格式首选
 ```
 
-**非对称多子图（GridSpec）**
+**非对称多子图（subplot_mosaic）**
 ```python
+import string
+
 fig = plt.figure(figsize=(7.0, 5.0))
 mosaic = """
-ABB
-ACC
+abb
+acc
 """
 axes = fig.subplot_mosaic(mosaic)
-# axes['A'] 左侧大图，axes['B'] 右上，axes['C'] 右下
+# axes['a'] 左侧大图，axes['b'] 右上，axes['c'] 右下
 
-# 子图编号（A/B/C 标签）
+# 子图编号：Nature 规范为小写加粗 a/b/c
 for label, ax in axes.items():
-    ax.text(-0.15, 1.05, label, transform=ax.transAxes,
+    ax.text(-0.15, 1.10, label, transform=ax.transAxes,
             fontweight='bold', fontsize=9, va='top')
+```
+
+**非对称多子图（GridSpec + width_ratios）**
+```python
+fig = plt.figure(figsize=(7.0, 4.5))
+gs = fig.add_gridspec(2, 2,
+                      width_ratios=[2, 1],    # 左列宽是右列的 2 倍
+                      height_ratios=[1, 1],
+                      hspace=0.35, wspace=0.3)
+
+ax_a = fig.add_subplot(gs[0, :])   # 第一行整行
+ax_b = fig.add_subplot(gs[1, 0])   # 第二行左
+ax_c = fig.add_subplot(gs[1, 1])   # 第二行右
+
+# 自动添加小写 a/b/c 标签
+for n, ax in enumerate([ax_a, ax_b, ax_c]):
+    ax.text(-0.15, 1.10, string.ascii_lowercase[n],
+            transform=ax.transAxes, fontsize=9, fontweight='bold', va='top')
+```
+
+**局部放大图（Inset Plot）**
+
+大范围数据 + 局部细节同时展示，Nature 常见于时序/光谱/相图：
+
+```python
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes, mark_inset
+
+fig, ax = plt.subplots(figsize=(3.5, 2.8))
+
+# 主图数据
+x = np.linspace(0, 10, 300)
+y = np.sin(x) * np.exp(-x * 0.15)
+ax.plot(x, y, color='#2166AC', lw=1)
+ax.set_xlabel('Time (s)')
+ax.set_ylabel('Amplitude')
+
+# 创建嵌入子图（右上角，30% × 30%）
+ax_ins = inset_axes(ax, width='35%', height='35%', loc='upper right', borderpad=1)
+# 只显示局部范围
+x_zoom, y_zoom = x[(x >= 0) & (x <= 2)], y[(x >= 0) & (x <= 2)]
+ax_ins.plot(x_zoom, y_zoom, color='#2166AC', lw=0.8)
+ax_ins.tick_params(labelsize=5, direction='in', which='both', width=0.4, length=2)
+ax_ins.set_xlim(0, 2)
+
+# 标注放大区域（连接线）
+mark_inset(ax, ax_ins, loc1=2, loc2=4, fc='none', ec='#888888', lw=0.5)
+
+sns.despine(ax=ax)
+sns.despine(ax=ax_ins)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
+plt.tight_layout()
+plt.savefig('fig_inset.pdf')
 ```
 
 ---
@@ -204,7 +285,7 @@ ax.set_ylabel('Amplitude (a.u.)')
 ax.set_title('Experimental Dynamics', fontweight='bold', pad=8)
 ax.legend(frameon=False, loc='upper left')
 sns.despine(ax=ax)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig_line.pdf')
 ```
@@ -246,7 +327,7 @@ ax.text(0.05, 0.93, f'r = {r:.2f}, p {"< 0.001" if p < 0.001 else f"= {p:.3f}"}'
 ax.set_xlabel('Variable X')
 ax.set_ylabel('Variable Y')
 sns.despine(ax=ax)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig_scatter.pdf')
 ```
@@ -282,9 +363,32 @@ add_significance(ax, 1, 2, max(means)+max(errors)+0.30, 0.08, '*')
 ax.set_ylabel('Relative Expression')
 ax.set_ylim(0, max(means) + max(errors) + 0.7)
 sns.despine(ax=ax)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig_bar.pdf')
+```
+
+**自动显著性标注（statannotations，推荐）**
+
+比手写括号更稳健，自动计算 t-test / Mann-Whitney / ANOVA：
+
+```python
+# pip install statannotations
+from statannotations.Annotator import Annotator
+
+fig, ax = plt.subplots(figsize=(3.5, 2.8))
+order = ['Ctrl', 'Drug A', 'Drug B', 'Drug C']
+sns.barplot(data=df, x='group', y='value', order=order,
+            palette=sns.color_palette("colorblind", 4), ax=ax, capsize=0.1)
+
+pairs = [('Ctrl', 'Drug A'), ('Ctrl', 'Drug B')]
+annotator = Annotator(ax, pairs, data=df, x='group', y='value', order=order)
+annotator.configure(test='Mann-Whitney', text_format='star', loc='outside')
+annotator.apply_and_annotate()
+
+sns.despine(ax=ax)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
+plt.tight_layout()
 ```
 
 ---
@@ -335,7 +439,7 @@ for i, (label, vals) in enumerate(data.items()):
 ax.set_xticks([])
 ax.set_ylabel('Measurement (unit)')
 sns.despine(ax=ax, bottom=True)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig_raincloud.pdf')
 ```
@@ -406,7 +510,7 @@ ax.set_xlabel('Time (frames)')
 ax.set_ylabel('Signal (a.u.)')
 ax.legend(frameon=False)
 sns.despine(ax=ax)
-ax.tick_params(direction='out', length=3, width=0.8)
+ax.tick_params(direction='in', which='both', length=3, width=0.5)
 plt.tight_layout()
 plt.savefig('fig_timeseries.pdf')
 ```
