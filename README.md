@@ -21,7 +21,7 @@
 
 ## 安装
 
-需要先安装 [skills-cli](https://github.com/mlboy/skills-cli) 和 [Claude Code](https://claude.ai/code)。
+需要先安装 [skills-cli](https://github.com/any-skills/skills-cli) 和 [Claude Code](https://claude.ai/code)。
 
 ```bash
 # 从 GitHub 安装
