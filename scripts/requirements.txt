@@ -1,0 +1,18 @@
+# 核心依赖(示例与体检脚本必需)
+matplotlib>=3.6
+seaborn>=0.12
+scipy>=1.9
+numpy>=1.23
+pandas>=1.5
+networkx>=2.8
+
+# self_check.py 输出文件检查(可选,缺失时优雅降级)
+pypdf>=3.0
+Pillow>=9.0
+
+# 部分图表模板的可选增强(缺失时 render_gallery 记为「跳过」)
+statannotations>=0.5
+ptitprince>=0.2
+brokenaxes>=0.5
+palettable>=3.3
+cmcrameri>=1.7

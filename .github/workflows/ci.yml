@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  render-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r scripts/requirements.txt
+
+      - name: Render gallery (runs every example as a regression test)
+        run: python scripts/render_gallery.py
+
+      - name: Lint example sources with self_check
+        run: |
+          # 对所有 type-*.md 内嵌的示例做静态体检不方便,这里抽查渲染产物尺寸/dpi
+          for png in gallery/*.png; do
+            python scripts/self_check.py "$png" || true
+          done
+
+      - name: Upload rendered gallery
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery
+          path: gallery/

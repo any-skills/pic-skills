@@ -10,12 +10,15 @@
 
 - **物理尺寸精确控制** — 单栏 88mm / 双栏 178mm，dpi=300 起步
 - **全局排版一键配置** — 字号、线宽、边框、刻度全部符合顶刊规范
+- **期刊 Profile** — Nature/Science/Cell/PNAS/Elsevier/IEEE 版心、字体、子图编号一键切换
 - **莫兰迪色系内置** — 低饱和度柔和配色，告别刺眼高饱和色，自动降饱和工具
 - **色盲友好配色方案** — colorblind palette、viridis、RdBu_r 等感知均匀色阶
 - **内置显著性标注** — `*` / `**` / `***` 括号自动绘制
 - **机制示意图支持** — Graphical Abstract 专用暖色方案 + patch 组合模板
 - **矢量格式导出** — 优先输出 `.pdf` / `.svg`，保障无损缩放
-- **10 种常见图表模板** — 折线、散点、柱状、箱线、雨云、热力图、网络图、时序等
+- **选型指南** — 数据意图→图表类型决策 + 反模式清单 +「何时不该画图」
+- **投稿前自动体检** — `self_check.py` 静态查源码、校验输出尺寸/dpi/字体嵌入
+- **示例画廊 + 回归测试** — `render_gallery.py` 渲染全部范例，兼作 CI 代码回归
 
 ---
 
@@ -113,10 +116,46 @@ fig.savefig('figure1.png',  dpi=300, bbox_inches='tight')  # 预印本/汇报
 
 ---
 
+## 项目结构
+
+```
+pic-skills/
+├── SKILL.md                 # 技能入口:哲学 + 工作流 + 图表索引(渐进式加载)
+├── references/              # 按需加载的规范与模板
+│   ├── selection-guide.md   # 选型决策 +「何时不该画图」
+│   ├── setup.md             # 全局 rcParams / 色彩管理 / 版式布局(公共前置)
+│   ├── profiles.md          # 各期刊版心/字体/子图编号规范
+│   ├── type-*.md            # 每种图表一个完整可运行范例
+│   └── export.md            # 导出格式 + 投稿检查清单
+├── scripts/
+│   ├── self_check.py        # 投稿前体检(静态 lint + 输出文件校验)
+│   ├── render_gallery.py    # 渲染示例画廊 + 代码回归测试
+│   └── requirements.txt
+├── gallery/                 # 自动生成的示例图(index.md 汇总)
+└── .github/workflows/ci.yml # CI:渲染全部示例并体检
+```
+
+## 工具脚本
+
+```bash
+# 投稿前体检:静态检查绘图源码
+python scripts/self_check.py --source my_plot.py
+
+# 投稿前体检:校验输出文件(尺寸命中版心 / dpi / 字体嵌入)
+python scripts/self_check.py figure1.pdf --journal nature --column single
+
+# 渲染所有示例为 PNG 并生成画廊(失败非零退出,可用于 CI)
+python scripts/render_gallery.py
+```
+
 ## 依赖
 
 ```bash
-pip install matplotlib seaborn scipy numpy pandas
+# 核心依赖
+pip install matplotlib seaborn scipy numpy pandas networkx
+
+# 或安装含可选增强的完整依赖
+pip install -r scripts/requirements.txt
 ```
 
 ---
